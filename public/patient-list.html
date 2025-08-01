@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Patient List - Affordmed</title>
+    <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <nav class="nav">
+                <div class="logo">Affordmed</div>
+                <ul class="nav-links">
+                    <li><a href="/doctor-dashboard.html">Dashboard</a></li>
+                    <li><a href="/doctor-schedule.html">My Schedule</a></li>
+                    <li><a href="/patient-list.html">Patients</a></li>
+                    <li><a href="#" onclick="logout()">Logout</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <div class="container">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">My Patients</h2>
+                    <div>
+                        <input type="text" id="searchInput" class="form-control" placeholder="Search patients..." style="display: inline-block; width: 250px;">
+                    </div>
+                </div>
+                
+                <div id="patientsContainer">
+                    <div class="loading" style="margin: 2rem auto; display: block;"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let allPatients = [];
+
+        async function loadPatients() {
+            try {
+                const response = await fetch('/api/doctor/patients');
+                if (!response.ok) {
+                    throw new Error('Failed to load patients');
+                }
+                
+                allPatients = await response.json();
+                displayPatients(allPatients);
+            } catch (error) {
+                console.error('Error loading patients:', error);
+                document.getElementById('patientsContainer').innerHTML = 
+                    '<div class="alert alert-error">Error loading patients. Please try again.</div>';
+            }
+        }
+
+        function displayPatients(patients) {
+            const container = document.getElementById('patientsContainer');
+            
+            if (patients.length === 0) {
+                container.innerHTML = '<p>No patients found.</p>';
+                return;
+            }
+            
+            const table = `
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Phone</th>
+                            <th>Date of Birth</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${patients.map(patient => `
+                            <tr>
+                                <td><strong>${patient.name}</strong></td>
+                                <td>${patient.email}</td>
+                                <td>${patient.phone || '-'}</td>
+                                <td>${patient.dateOfBirth ? new Date(patient.dateOfBirth).toLocaleDateString() : '-'}</td>
+                                <td>
+                                    <button class="btn btn-primary btn-sm" onclick="viewPatientDetails('${patient._id}')">View Details</button>
+                                    <button class="btn btn-success btn-sm" onclick="viewMedicalRecords('${patient._id}')">Medical Records</button>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+            
+            container.innerHTML = table;
+        }
+
+        function viewPatientDetails(patientId) {
+            window.location.href = `/patient-details.html?id=${patientId}`;
+        }
+
+        function viewMedicalRecords(patientId) {
+            window.location.href = `/patient-details.html?id=${patientId}&tab=records`;
+        }
+
+        // Search functionality
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            const searchTerm = e.target.value.toLowerCase();
+            
+            if (searchTerm === '') {
+                displayPatients(allPatients);
+                return;
+            }
+            
+            const filtered = allPatients.filter(patient => 
+                patient.name.toLowerCase().includes(searchTerm) ||
+                patient.email.toLowerCase().includes(searchTerm) ||
+                (patient.phone && patient.phone.includes(searchTerm))
+            );
+            
+            displayPatients(filtered);
+        });
+
+        async function logout() {
+            try {
+                await fetch('/api/logout', { method: 'POST' });
+                window.location.href = '/';
+            } catch (error) {
+                console.error('Error logging out:', error);
+            }
+        }
+
+        // Load patients when page loads
+        document.addEventListener('DOMContentLoaded', loadPatients);
+    </script>
+
+    <style>
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        @media (max-width: 768px) {
+            .card-header {
+                flex-direction: column;
+                gap: 1rem;
+                align-items: flex-start;
+            }
+        }
+    </style>
+</body>
+</html>

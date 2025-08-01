@@ -1,0 +1,22 @@
+{
+  "name": "affordmed-fullstack",
+  "version": "1.0.0",
+  "description": "Doctor/Patient Management System",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "dev": "cross-env PORT=3000 nodemon server.js",
+    "start": "cross-env PORT=3000 node server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.6",
+    "express": "^4.18.2",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^7.5.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1",
+    "cross-env": "^7.0.3"
+  }
+}

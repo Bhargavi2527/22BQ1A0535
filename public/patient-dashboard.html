@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Patient Dashboard - Affordmed</title>
+    <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <nav class="nav">
+                <div class="logo">Affordmed</div>
+                <ul class="nav-links">
+                    <li><a href="/patient-dashboard.html">Dashboard</a></li>
+                    <li><a href="/book-appointment.html">Book Appointment</a></li>
+                    <li><a href="/my-appointments.html">My Appointments</a></li>
+                    <li><a href="/my-records.html">Medical Records</a></li>
+                    <li><a href="#" onclick="logout()">Logout</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <div class="container">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Welcome, <span id="patientName">Patient</span>!</h2>
+                </div>
+                
+                <div class="dashboard-grid">
+                    <div class="stat-card">
+                        <div class="stat-number" id="upcomingAppointments">0</div>
+                        <div class="stat-label">Upcoming Appointments</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="totalAppointments">0</div>
+                        <div class="stat-label">Total Appointments</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="medicalRecords">0</div>
+                        <div class="stat-label">Medical Records</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Quick Actions</h3>
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+                    <a href="/book-appointment.html" class="btn btn-primary">Book New Appointment</a>
+                    <a href="/my-appointments.html" class="btn btn-secondary">View Appointments</a>
+                    <a href="/my-records.html" class="btn btn-success">Medical Records</a>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Recent Appointments</h3>
+                </div>
+                <div id="recentAppointments">
+                    <div class="loading" style="margin: 2rem auto; display: block;"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let currentUser = null;
+
+        async function loadUserData() {
+            try {
+                const response = await fetch('/api/user');
+                if (!response.ok) {
+                    window.location.href = '/login.html';
+                    return;
+                }
+                
+                currentUser = await response.json();
+                document.getElementById('patientName').textContent = currentUser.name;
+                
+                if (currentUser.role !== 'patient') {
+                    window.location.href = '/doctor-dashboard.html';
+                    return;
+                }
+                
+                await loadDashboardData();
+            } catch (error) {
+                console.error('Error loading user data:', error);
+                window.location.href = '/login.html';
+            }
+        }
+
+        async function loadDashboardData() {
+            try {
+                // Load appointments
+                const appointmentsResponse = await fetch('/api/appointments');
+                const appointments = await appointmentsResponse.json();
+                
+                const now = new Date();
+                const upcomingAppointments = appointments.filter(apt => 
+                    new Date(apt.date) >= now && apt.status === 'scheduled'
+                );
+                
+                document.getElementById('upcomingAppointments').textContent = upcomingAppointments.length;
+                document.getElementById('totalAppointments').textContent = appointments.length;
+                
+                // Load medical records
+                const recordsResponse = await fetch('/api/medical-records');
+                const records = await recordsResponse.json();
+                document.getElementById('medicalRecords').textContent = records.length;
+                
+                // Display recent appointments
+                displayRecentAppointments(appointments.slice(0, 5));
+                
+            } catch (error) {
+                console.error('Error loading dashboard data:', error);
+            }
+        }
+
+        function displayRecentAppointments(appointments) {
+            const container = document.getElementById('recentAppointments');
+            
+            if (appointments.length === 0) {
+                container.innerHTML = '<p>No appointments found.</p>';
+                return;
+            }
+            
+            const table = `
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Time</th>
+                            <th>Doctor</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${appointments.map(apt => `
+                            <tr>
+                                <td>${new Date(apt.date).toLocaleDateString()}</td>
+                                <td>${apt.time}</td>
+                                <td>Dr. ${apt.doctorId.name}</td>
+                                <td>
+                                    <span class="badge ${getStatusClass(apt.status)}">${apt.status}</span>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+            
+            container.innerHTML = table;
+        }
+
+        function getStatusClass(status) {
+            switch(status) {
+                case 'scheduled': return 'badge-primary';
+                case 'completed': return 'badge-success';
+                case 'cancelled': return 'badge-danger';
+                default: return 'badge-secondary';
+            }
+        }
+
+        async function logout() {
+            try {
+                await fetch('/api/logout', { method: 'POST' });
+                window.location.href = '/';
+            } catch (error) {
+                console.error('Error logging out:', error);
+            }
+        }
+
+        // Load data when page loads
+        document.addEventListener('DOMContentLoaded', loadUserData);
+    </script>
+
+    <style>
+        .badge {
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        
+        .badge-primary { background-color: #007bff; color: white; }
+        .badge-success { background-color: #28a745; color: white; }
+        .badge-danger { background-color: #dc3545; color: white; }
+        .badge-secondary { background-color: #6c757d; color: white; }
+    </style>
+</body>
+</html>

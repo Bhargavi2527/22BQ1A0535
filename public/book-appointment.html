@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book Appointment - Affordmed</title>
+    <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <nav class="nav">
+                <div class="logo">Affordmed</div>
+                <ul class="nav-links">
+                    <li><a href="/patient-dashboard.html">Dashboard</a></li>
+                    <li><a href="/book-appointment.html">Book Appointment</a></li>
+                    <li><a href="/my-appointments.html">My Appointments</a></li>
+                    <li><a href="/my-records.html">Medical Records</a></li>
+                    <li><a href="#" onclick="logout()">Logout</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <div class="container">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Book New Appointment</h2>
+                </div>
+                
+                <div id="alert-container"></div>
+                
+                <form id="appointmentForm">
+                    <div class="form-group">
+                        <label for="doctorId">Select Doctor</label>
+                        <select id="doctorId" name="doctorId" class="form-control" required>
+                            <option value="">Loading doctors...</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="date">Appointment Date</label>
+                        <input type="date" id="date" name="date" class="form-control" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="time">Appointment Time</label>
+                        <select id="time" name="time" class="form-control" required>
+                            <option value="">Select Time</option>
+                            <option value="09:00">09:00 AM</option>
+                            <option value="09:30">09:30 AM</option>
+                            <option value="10:00">10:00 AM</option>
+                            <option value="10:30">10:30 AM</option>
+                            <option value="11:00">11:00 AM</option>
+                            <option value="11:30">11:30 AM</option>
+                            <option value="14:00">02:00 PM</option>
+                            <option value="14:30">02:30 PM</option>
+                            <option value="15:00">03:00 PM</option>
+                            <option value="15:30">03:30 PM</option>
+                            <option value="16:00">04:00 PM</option>
+                            <option value="16:30">04:30 PM</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="notes">Additional Notes (Optional)</label>
+                        <textarea id="notes" name="notes" class="form-control" rows="3" placeholder="Describe your symptoms or reason for visit..."></textarea>
+                    </div>
+                    
+                    <div style="display: flex; gap: 1rem;">
+                        <button type="submit" class="btn btn-primary">
+                            <span id="bookText">Book Appointment</span>
+                            <span id="bookSpinner" class="loading" style="display: none;"></span>
+                        </button>
+                        <a href="/patient-dashboard.html" class="btn btn-secondary">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        async function loadDoctors() {
+            try {
+                const response = await fetch('/api/doctors');
+                const doctors = await response.json();
+                
+                const select = document.getElementById('doctorId');
+                select.innerHTML = '<option value="">Select a Doctor</option>';
+                
+                doctors.forEach(doctor => {
+                    const option = document.createElement('option');
+                    option.value = doctor._id;
+                    option.textContent = `Dr. ${doctor.name} - ${doctor.specialization || 'General Practice'}`;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Error loading doctors:', error);
+                document.getElementById('doctorId').innerHTML = '<option value="">Error loading doctors</option>';
+            }
+        }
+
+        // Set minimum date to today
+        document.getElementById('date').min = new Date().toISOString().split('T')[0];
+
+        document.getElementById('appointmentForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const bookText = document.getElementById('bookText');
+            const bookSpinner = document.getElementById('bookSpinner');
+            const alertContainer = document.getElementById('alert-container');
+            
+            // Show loading state
+            bookText.style.display = 'none';
+            bookSpinner.style.display = 'inline-block';
+            
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData);
+            
+            try {
+                const response = await fetch('/api/appointments', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(data)
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    alertContainer.innerHTML = '<div class="alert alert-success">Appointment booked successfully! Redirecting...</div>';
+                    setTimeout(() => {
+                        window.location.href = '/my-appointments.html';
+                    }, 2000);
+                } else {
+                    alertContainer.innerHTML = `<div class="alert alert-error">${result.error}</div>`;
+                }
+            } catch (error) {
+                alertContainer.innerHTML = '<div class="alert alert-error">An error occurred. Please try again.</div>';
+            } finally {
+                // Hide loading state
+                bookText.style.display = 'inline';
+                bookSpinner.style.display = 'none';
+            }
+        });
+
+        async function logout() {
+            try {
+                await fetch('/api/logout', { method: 'POST' });
+                window.location.href = '/';
+            } catch (error) {
+                console.error('Error logging out:', error);
+            }
+        }
+
+        // Load doctors when page loads
+        document.addEventListener('DOMContentLoaded', loadDoctors);
+    </script>
+</body>
+</html>

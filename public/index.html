@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Affordmed - Doctor/Patient Management System</title>
+    <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <nav class="nav">
+                <div class="logo">Affordmed</div>
+                <ul class="nav-links">
+                    <li><a href="/">Home</a></li>
+                    <li><a href="/login.html">Login</a></li>
+                    <li><a href="/register.html">Register</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <section class="hero">
+            <div class="container">
+                <h1>Welcome to Affordmed</h1>
+                <p>Your comprehensive healthcare management solution</p>
+                <div class="hero-buttons">
+                    <a href="/register.html" class="btn">Get Started</a>
+                    <a href="/login.html" class="btn">Login</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="features">
+            <div class="container">
+                <h2 style="text-align: center; margin-bottom: 2rem; color: #333;">Our Features</h2>
+                <div class="features-grid">
+                    <div class="feature-card">
+                        <div class="feature-icon">👨‍⚕️</div>
+                        <h3>Doctor Management</h3>
+                        <p>Comprehensive tools for doctors to manage their practice, schedule appointments, and maintain patient records.</p>
+                    </div>
+                    <div class="feature-card">
+                        <div class="feature-icon">🏥</div>
+                        <h3>Patient Portal</h3>
+                        <p>Easy-to-use patient interface for booking appointments, viewing medical records, and managing healthcare.</p>
+                    </div>
+                    <div class="feature-card">
+                        <div class="feature-icon">📅</div>
+                        <h3>Appointment Scheduling</h3>
+                        <p>Streamlined appointment booking system with real-time availability and automated reminders.</p>
+                    </div>
+                    <div class="feature-card">
+                        <div class="feature-icon">📋</div>
+                        <h3>Medical Records</h3>
+                        <p>Secure digital medical records management with easy access and comprehensive patient history.</p>
+                    </div>
+                    <div class="feature-card">
+                        <div class="feature-icon">🔒</div>
+                        <h3>Secure & Private</h3>
+                        <p>HIPAA-compliant security measures to protect sensitive medical information and patient privacy.</p>
+                    </div>
+                    <div class="feature-card">
+                        <div class="feature-icon">📊</div>
+                        <h3>Analytics Dashboard</h3>
+                        <p>Comprehensive analytics and reporting tools for better healthcare management and insights.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer style="background: #333; color: white; text-align: center; padding: 2rem 0; margin-top: 4rem;">
+        <div class="container">
+            <p>&copy; 2025 Affordmed. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <div class="container">
+        <h1>Affordmed URL Shortener</h1>
+        <p>Shorten your long URLs quickly and easily.</p>
+
+        <div class="card">
+            <div class="card-header">
+                <h2>Shorten a URL</h2>
+            </div>
+            <form id="shortenForm">
+                <div class="form-group">
+                    <label for="longUrl">Enter Long URL:</label>
+                    <input type="url" id="longUrl" name="longUrl" class="form-control" placeholder="e.g., https://www.example.com/very/long/path" required>
+                </div>
+                <button type="submit" class="btn btn-primary">
+                    <span id="shortenText">Shorten URL</span>
+                    <span id="shortenSpinner" class="loading" style="display: none;"></span>
+                </button>
+            </form>
+            <div id="result" class="result-box" style="display: none;">
+                <p>Shortened URL:</p>
+                <a id="shortenedLink" href="#" target="_blank"></a>
+                <button class="btn btn-secondary btn-sm" onclick="copyToClipboard()">Copy</button>
+            </div>
+            <div id="alert-container"></div>
+        </div>
+
+        <div class="card" style="margin-top: 2rem;">
+            <div class="card-header">
+                <h2>Check URL Details</h2>
+            </div>
+            <form id="detailsForm">
+                <div class="form-group">
+                    <label for="checkShortCode">Enter Short Code:</label>
+                    <input type="text" id="checkShortCode" name="checkShortCode" class="form-control" placeholder="e.g., abcXYZ" required>
+                </div>
+                <button type="submit" class="btn btn-primary">
+                    <span id="checkText">Get Details</span>
+                    <span id="checkSpinner" class="loading" style="display: none;"></span>
+                </button>
+            </form>
+            <div id="detailsResult" class="result-box" style="display: none;">
+                <p><strong>Original URL:</strong> <span id="detailsOriginalUrl"></span></p>
+                <p><strong>Short Code:</strong> <span id="detailsShortCode"></span></p>
+                <p><strong>Clicks:</strong> <span id="detailsClicks"></span></p>
+                <p><strong>Created At:</strong> <span id="detailsCreatedAt"></span></p>
+            </div>
+            <div id="details-alert-container"></div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('shortenForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const longUrl = document.getElementById('longUrl').value;
+            const shortenText = document.getElementById('shortenText');
+            const shortenSpinner = document.getElementById('shortenSpinner');
+            const resultBox = document.getElementById('result');
+            const shortenedLink = document.getElementById('shortenedLink');
+            const alertContainer = document.getElementById('alert-container');
+
+            shortenText.style.display = 'none';
+            shortenSpinner.style.display = 'inline-block';
+            resultBox.style.display = 'none';
+            alertContainer.innerHTML = '';
+
+            try {
+                const response = await fetch('/api/shorten', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ longUrl })
+                });
+                const data = await response.json();
+
+                if (response.ok) {
+                    shortenedLink.href = data.shortUrl;
+                    shortenedLink.textContent = data.shortUrl;
+                    resultBox.style.display = 'block';
+                } else {
+                    alertContainer.innerHTML = `<div class="alert alert-error">${data.error || 'Failed to shorten URL'}</div>`;
+                }
+            } catch (error) {
+                alertContainer.innerHTML = '<div class="alert alert-error">An error occurred. Please try again.</div>';
+            } finally {
+                shortenText.style.display = 'inline';
+                shortenSpinner.style.display = 'none';
+            }
+        });
+
+        function copyToClipboard() {
+            const shortenedLink = document.getElementById('shortenedLink');
+            navigator.clipboard.writeText(shortenedLink.href).then(() => {
+                alert('Copied to clipboard!');
+            }).catch(err => {
+                console.error('Failed to copy: ', err);
+            });
+        }
+
+        document.getElementById('detailsForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const shortCode = document.getElementById('checkShortCode').value;
+            const checkText = document.getElementById('checkText');
+            const checkSpinner = document.getElementById('checkSpinner');
+            const detailsResult = document.getElementById('detailsResult');
+            const detailsAlertContainer = document.getElementById('details-alert-container');
+
+            checkText.style.display = 'none';
+            checkSpinner.style.display = 'inline-block';
+            detailsResult.style.display = 'none';
+            detailsAlertContainer.innerHTML = '';
+
+            try {
+                const response = await fetch(`/api/shorten/${shortCode}/details`);
+                const data = await response.json();
+
+                if (response.ok) {
+                    document.getElementById('detailsOriginalUrl').textContent = data.originalUrl;
+                    document.getElementById('detailsShortCode').textContent = data.shortCode;
+                    document.getElementById('detailsClicks').textContent = data.clicks;
+                    document.getElementById('detailsCreatedAt').textContent = new Date(data.createdAt).toLocaleString();
+                    detailsResult.style.display = 'block';
+                } else {
+                    detailsAlertContainer.innerHTML = `<div class="alert alert-error">${data.error || 'Failed to fetch details'}</div>`;
+                }
+            } catch (error) {
+                detailsAlertContainer.innerHTML = '<div class="alert alert-error">An error occurred. Please try again.</div>';
+            } finally {
+                checkText.style.display = 'inline';
+                checkSpinner.style.display = 'none';
+            }
+        });
+    </script>
+</body>
+</html>

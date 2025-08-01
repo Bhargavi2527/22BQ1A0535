@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Medical Records - Affordmed</title>
+    <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <nav class="nav">
+                <div class="logo">Affordmed</div>
+                <ul class="nav-links">
+                    <li><a href="/patient-dashboard.html">Dashboard</a></li>
+                    <li><a href="/book-appointment.html">Book Appointment</a></li>
+                    <li><a href="/my-appointments.html">My Appointments</a></li>
+                    <li><a href="/my-records.html">Medical Records</a></li>
+                    <li><a href="#" onclick="logout()">Logout</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <div class="container">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">My Medical Records</h2>
+                </div>
+                
+                <div id="recordsContainer">
+                    <div class="loading" style="margin: 2rem auto; display: block;"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        async function loadMedicalRecords() {
+            try {
+                const response = await fetch('/api/medical-records');
+                if (!response.ok) {
+                    throw new Error('Failed to load medical records');
+                }
+                
+                const records = await response.json();
+                displayMedicalRecords(records);
+            } catch (error) {
+                console.error('Error loading medical records:', error);
+                document.getElementById('recordsContainer').innerHTML = 
+                    '<div class="alert alert-error">Error loading medical records. Please try again.</div>';
+            }
+        }
+
+        function displayMedicalRecords(records) {
+            const container = document.getElementById('recordsContainer');
+            
+            if (records.length === 0) {
+                container.innerHTML = `
+                    <div style="text-align: center; padding: 2rem;">
+                        <p>No medical records found.</p>
+                        <p>Your medical records will appear here after your appointments with doctors.</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            const recordsHtml = records.map(record => `
+                <div class="card" style="margin-bottom: 1rem;">
+                    <div class="card-header">
+                        <h4>Record from ${new Date(record.date).toLocaleDateString()}</h4>
+                        <small>Dr. ${record.doctorId.name} - ${record.doctorId.specialization || 'General Practice'}</small>
+                    </div>
+                    <div style="padding: 1rem;">
+                        ${record.diagnosis ? `
+                            <div style="margin-bottom: 1rem;">
+                                <strong>Diagnosis:</strong>
+                                <p style="margin-top: 0.5rem; padding: 0.5rem; background: #f8f9fa; border-radius: 5px;">${record.diagnosis}</p>
+                            </div>
+                        ` : ''}
+                        
+                        ${record.prescription ? `
+                            <div style="margin-bottom: 1rem;">
+                                <strong>Prescription:</strong>
+                                <p style="margin-top: 0.5rem; padding: 0.5rem; background: #e8f5e8; border-radius: 5px;">${record.prescription}</p>
+                            </div>
+                        ` : ''}
+                        
+                        ${record.notes ? `
+                            <div style="margin-bottom: 1rem;">
+                                <strong>Doctor's Notes:</strong>
+                                <p style="margin-top: 0.5rem; padding: 0.5rem; background: #fff3cd; border-radius: 5px;">${record.notes}</p>
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `).join('');
+            
+            container.innerHTML = recordsHtml;
+        }
+
+        async function logout() {
+            try {
+                await fetch('/api/logout', { method: 'POST' });
+                window.location.href = '/';
+            } catch (error) {
+                console.error('Error logging out:', error);
+            }
+        }
+
+        // Load medical records when page loads
+        document.addEventListener('DOMContentLoaded', loadMedicalRecords);
+    </script>
+</body>
+</html>

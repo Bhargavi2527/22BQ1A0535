@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Schedule - Affordmed</title>
+    <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <nav class="nav">
+                <div class="logo">Affordmed</div>
+                <ul class="nav-links">
+                    <li><a href="/doctor-dashboard.html">Dashboard</a></li>
+                    <li><a href="/doctor-schedule.html">My Schedule</a></li>
+                    <li><a href="/patient-list.html">Patients</a></li>
+                    <li><a href="#" onclick="logout()">Logout</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <div class="container">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">My Schedule</h2>
+                    <div>
+                        <input type="date" id="dateFilter" class="form-control" style="display: inline-block; width: auto;">
+                        <button class="btn btn-secondary" onclick="showToday()">Today</button>
+                    </div>
+                </div>
+                
+                <div id="scheduleContainer">
+                    <div class="loading" style="margin: 2rem auto; display: block;"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let allAppointments = [];
+
+        async function loadSchedule() {
+            try {
+                const response = await fetch('/api/appointments');
+                if (!response.ok) {
+                    throw new Error('Failed to load schedule');
+                }
+                
+                allAppointments = await response.json();
+                displaySchedule(allAppointments);
+            } catch (error) {
+                console.error('Error loading schedule:', error);
+                document.getElementById('scheduleContainer').innerHTML = 
+                    '<div class="alert alert-error">Error loading schedule. Please try again.</div>';
+            }
+        }
+
+        function displaySchedule(appointments) {
+            const container = document.getElementById('scheduleContainer');
+            
+            if (appointments.length === 0) {
+                container.innerHTML = '<p>No appointments found for the selected date.</p>';
+                return;
+            }
+            
+            // Group appointments by date
+            const groupedAppointments = appointments.reduce((groups, apt) => {
+                const date = new Date(apt.date).toDateString();
+                if (!groups[date]) {
+                    groups[date] = [];
+                }
+                groups[date].push(apt);
+                return groups;
+            }, {});
+            
+            // Sort appointments within each day by time
+            Object.keys(groupedAppointments).forEach(date => {
+                groupedAppointments[date].sort((a, b) => a.time.localeCompare(b.time));
+            });
+            
+            const scheduleHtml = Object.keys(groupedAppointments)
+                .sort((a, b) => new Date(a) - new Date(b))
+                .map(date => `
+                    <div class="card" style="margin-bottom: 1rem;">
+                        <div class="card-header">
+                            <h4>${new Date(date).toLocaleDateString('en-US', { 
+                                weekday: 'long', 
+                                year: 'numeric', 
+                                month: 'long', 
+                                day: 'numeric' 
+                            })}</h4>
+                            <span class="badge badge-primary">${groupedAppointments[date].length} appointments</span>
+                        </div>
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Time</th>
+                                    <th>Patient</th>
+                                    <th>Contact</th>
+                                    <th>Status</th>
+                                    <th>Notes</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${groupedAppointments[date].map(apt => `
+                                    <tr>
+                                        <td><strong>${apt.time}</strong></td>
+                                        <td>${apt.patientId.name}</td>
+                                        <td>
+                                            ${apt.patientId.email}<br>
+                                            <small>${apt.patientId.phone || ''}</small>
+                                        </td>
+                                        <td>
+                                            <span class="badge ${getStatusClass(apt.status)}">${apt.status}</span>
+                                        </td>
+                                        <td>${apt.notes || '-'}</td>
+                                        <td>
+                                            ${apt.status === 'scheduled' ? 
+                                                `<button class="btn btn-success btn-sm" onclick="markCompleted('${apt._id}')">Complete</button>` : 
+                                                ''
+                                            }
+                                            <button class="btn btn-primary btn-sm" onclick="viewPatient('${apt.patientId._id}')">View Patient</button>
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                `).join('');
+            
+            container.innerHTML = scheduleHtml;
+        }
+
+        function getStatusClass(status) {
+            switch(status) {
+                case 'scheduled': return 'badge-primary';
+                case 'completed': return 'badge-success';
+                case 'cancelled': return 'badge-danger';
+                default: return 'badge-secondary';
+            }
+        }
+
+        async function markCompleted(appointmentId) {
+            if (!confirm('Mark this appointment as completed?')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/appointments/${appointmentId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ status: 'completed' })
+                });
+                
+                if (response.ok) {
+                    loadSchedule(); // Reload schedule
+                } else {
+                    alert('Error updating appointment status');
+                }
+            } catch (error) {
+                console.error('Error updating appointment:', error);
+                alert('Error updating appointment status');
+            }
+        }
+
+        function viewPatient(patientId) {
+            window.location.href = `/patient-details.html?id=${patientId}`;
+        }
+
+        function showToday() {
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('dateFilter').value = today;
+            filterByDate();
+        }
+
+        function filterByDate() {
+            const selectedDate = document.getElementById('dateFilter').value;
+            if (!selectedDate) {
+                displaySchedule(allAppointments);
+                return;
+            }
+            
+            const filtered = allAppointments.filter(apt => {
+                const aptDate = new Date(apt.date).toISOString().split('T')[0];
+                return aptDate === selectedDate;
+            });
+            
+            displaySchedule(filtered);
+        }
+
+        // Set up date filter
+        document.getElementById('dateFilter').addEventListener('change', filterByDate);
+
+        // Set default date to today
+        document.getElementById('dateFilter').value = new Date().toISOString().split('T')[0];
+
+        async function logout() {
+            try {
+                await fetch('/api/logout', { method: 'POST' });
+                window.location.href = '/';
+            } catch (error) {
+                console.error('Error logging out:', error);
+            }
+        }
+
+        // Load schedule when page loads
+        document.addEventListener('DOMContentLoaded', loadSchedule);
+    </script>
+
+    <style>
+        .badge {
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        
+        .badge-primary { background-color: #007bff; color: white; }
+        .badge-success { background-color: #28a745; color: white; }
+        .badge-danger { background-color: #dc3545; color: white; }
+        .badge-secondary { background-color: #6c757d; color: white; }
+        
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        @media (max-width: 768px) {
+            .card-header {
+                flex-direction: column;
+                gap: 1rem;
+                align-items: flex-start;
+            }
+        }
+    </style>
+</body>
+</html>
